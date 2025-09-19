@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dysgraphia-Friendly Numbers 1–20</title>
+<style>
+  body { font-family: sans-serif; margin: 20px; background: #f7f8fb; }
+  h1 { text-align: center; }
+  .tabs { display: flex; gap: 10px; justify-content: center; margin: 20px 0; flex-wrap: wrap; }
+  .tab { padding: 10px 14px; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; }
+  .tab.active { background: #4f46e5; color: #fff; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 20px; margin: 10px auto; max-width: 600px; }
+  button { padding: 8px 14px; margin: 6px; border-radius: 6px; cursor: pointer; }
+  .choices { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .choice { padding: 8px 14px; border: 1px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; }
+  .choice.correct { background: #e6f9ed; border-color: #3cb371; }
+  .choice.wrong { background: #fdecea; border-color: #d93025; }
+  .slots { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  .slot, .chip { padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
+  .flashcards { display: flex; flex-wrap: wrap; gap: 12px; }
+  .flash { border: 1px solid #ccc; border-radius: 8px; padding: 20px; width: 120px; text-align: center; cursor: pointer; background: #fff; }
+  .pairs { display: flex; gap: 20px; }
+  .pairs div { flex: 1; }
+  .score { margin-top: 20px; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>🧩 Numbers 1–20 Learning</h1>
+
+<div style="text-align:center;">
+  <label>範圍:</label>
+  <select id="rangeSel">
+    <option value="1-10">1–10</option>
+    <option value="11-20">11–20</option>
+    <option value="1-20" selected>1–20 (全部)</option>
+  </select>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-mode="cloze">① 選字填空</div>
+  <div class="tab" data-mode="anagram">② 字母重組</div>
+  <div class="tab" data-mode="spellchk">③ 錯字辨認</div>
+  <div class="tab" data-mode="matching">④ 配對</div>
+  <div class="tab" data-mode="flashcards">⑤ 字卡</div>
+</div>
+
+<div id="gameArea" class="card"></div>
+
+<div class="card">
+  <div class="score">統計結果：<span id="stats">0/0 (0%)</span></div>
+  <div>錯題清單：<ul id="wrongList"></ul></div>
+</div>
+
+<script>
+const words = {
+  one:"一", two:"二", three:"三", four:"四", five:"五",
+  six:"六", seven:"七", eight:"八", nine:"九", ten:"十",
+  eleven:"十一", twelve:"十二", thirteen:"十三", fourteen:"十四", fifteen:"十五",
+  sixteen:"十六", seventeen:"十七", eighteen:"十八", nineteen:"十九", twenty:"二十"
+};
+const keys = Object.keys(words);
+
+let correct=0,total=0,wrongList=[];
+let mode="cloze";
+
+function updateStats(){
+  let pct = total? Math.round(correct/total*100):0;
+  document.getElementById("stats").textContent=`${correct}/${total} (${pct}%)`;
+  document.getElementById("wrongList").innerHTML= wrongList.map(w=>`<li>${w}</li>`).join("");
+}
+
+function randFrom(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+function getRange(){
+  const val=document.getElementById("rangeSel").value;
+  if(val==="1-10") return keys.slice(0,10);
+  if(val==="11-20") return keys.slice(10,20);
+  return keys;
+}
+
+function showCloze(){
+  const pool=getRange();
+  const answer=randFrom(pool);
+  const sentence=`I have <b>${Math.ceil(Math.random()*5)}</b> ${answer}(s).`;
+  let distractors=[];
+  while(distractors.length<3){
+    let w=randFrom(keys);
+    if(w!==answer && !distractors.includes(w)) distractors.push(w);
+  }
+  const opts=[answer,...distractors].sort(()=>Math.random()-0.5);
+  document.getElementById("gameArea").innerHTML=
+    `<div class="big">選出正確單字: <u>____</u></div>
+     <div class="choices">${opts.map(o=>`<div class="choice" onclick="checkChoice(this,'${o}','${answer}')">${o}</div>`).join("")}</div>`;
+}
+function checkChoice(el,chosen,answer){
+  total++;
+  if(chosen===answer){
+    correct++; el.classList.add("correct");
+  }else{
+    el.classList.add("wrong"); wrongList.push(answer);
+  }
+  updateStats();
+  setTimeout(showCloze,1000);
+}
+
+function showAnagram(){
+  const pool=getRange();
+  const answer=randFrom(pool);
+  const letters=answer.split("").sort(()=>Math.random()-0.5);
+  document.getElementById("gameArea").innerHTML=
+    `<div>點擊字母排出正確單字 (${words[answer]})</div>
+     <div class="slots" id="slots"></div>
+     <div class="choices">${letters.map(l=>`<div class="chip" onclick="pickLetter(this,'${answer}')">${l}</div>`).join("")}</div>`;
+  document.getElementById("slots").dataset.answer=answer;
+}
+function pickLetter(el,answer){
+  document.getElementById("slots").appendChild(el);
+  const formed=[...document.getElementById("slots").children].map(c=>c.textContent).join("");
+  if(formed.length===answer.length){
+    total++;
+    if(formed===answer){correct++; alert("正確!");}else{wrongList.push(answer); alert("錯誤! 答案是 "+answer);}
+    updateStats(); showAnagram();
+  }
+}
+
+function showSpellchk(){
+  const pool=getRange();
+  const answer=randFrom(pool);
+  let opts=[answer];
+  while(opts.length<4){
+    let fake=answer.split("");
+    let i=Math.floor(Math.random()*fake.length);
+    fake[i]=String.fromCharCode(fake[i].charCodeAt(0)+1);
+    let f=fake.join("");
+    if(!opts.includes(f)) opts.push(f);
+  }
+  opts.sort(()=>Math.random()-0.5);
+  document.getElementById("gameArea").innerHTML=
+    `<div>哪個拼法是正確的 (${words[answer]})?</div>
+     <div class="choices">${opts.map(o=>`<div class="choice" onclick="checkChoice(this,'${o}','${answer}')">${o}</div>`).join("")}</div>`;
+}
+
+function showMatching(){
+  const pool=getRange();
+  let sample=[...pool].sort(()=>Math.random()-0.5).slice(0,6);
+  let nums=sample.map(w=>`<li draggable="true" ondragstart="drag(event)" id="${w}">${words[w]}</li>`).join("");
+  let slots=sample.map(w=>`<li ondragover="allowDrop(event)" ondrop="drop(event,'${w}')">${w}</li>`).join("");
+  document.getElementById("gameArea").innerHTML=
+    `<div class="pairs"><div><ul>${nums}</ul></div><div><ul>${slots}</ul></div></div>`;
+}
+function allowDrop(ev){ev.preventDefault();}
+function drag(ev){ev.dataTransfer.setData("text",ev.target.id);}
+function drop(ev,target){
+  ev.preventDefault();
+  let data=ev.dataTransfer.getData("text");
+  if(data===target){ ev.target.style.background="#e6f9ed"; correct++; }
+  else { ev.target.style.background="#fdecea"; wrongList.push(target); }
+  total++; updateStats();
+}
+
+function showFlashcards(){
+  const pool=getRange();
+  document.getElementById("gameArea").innerHTML=
+    `<div class="flashcards">${pool.map(w=>`<div class="flash" onclick="this.innerHTML=(this.innerHTML==='${w}'?'${words[w]}':'${w}')">${w}</div>`).join("")}</div>`;
+}
+
+// tab switching
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  t.classList.add("active");
+  mode=t.dataset.mode;
+  startGame();
+}));
+
+function startGame(){
+  if(mode==="cloze") showCloze();
+  if(mode==="anagram") showAnagram();
+  if(mode==="spellchk") showSpellchk();
+  if(mode==="matching") showMatching();
+  if(mode==="flashcards") showFlashcards();
+}
+startGame();
+</script>
+</body>
+</html>
